@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="StudyOS" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>StudyOS — 역설계·디버깅 학습 OS</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1f2631;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #f87171;
+      --violet: #a78bfa;
+      --radius: 14px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      overscroll-behavior-y: none;
+      touch-action: manipulation;
+    }
+
+    /* App Shell */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(13, 17, 23, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + var(--safe-top)) 14px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 17px;
+      letter-spacing: -0.3px;
+    }
+
+    .brand-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      display: grid;
+      place-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      color: var(--cyan);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.96); }
+    .btn-primary { background: var(--cyan); color: #081018; border-color: var(--cyan); }
+    .btn-emerald { background: rgba(52, 211, 153, 0.15); color: var(--emerald); border-color: rgba(52, 211, 153, 0.4); }
+    .btn-violet { background: rgba(167, 139, 250, 0.16); color: var(--violet); border-color: rgba(167, 139, 250, 0.45); }
+    .btn-rose { background: rgba(248, 113, 113, 0.14); color: var(--rose); border-color: rgba(248, 113, 113, 0.4); }
+    .btn-amber { background: rgba(251, 191, 36, 0.14); color: var(--amber); border-color: rgba(251, 191, 36, 0.4); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
+    .btn-block { width: 100%; }
+
+    .install-btn { display: none; }
+    .install-btn.visible { display: inline-flex; }
+
+    /* Main Content */
+    .main {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 14px 14px calc(86px + var(--safe-bottom));
+    }
+
+    .tab-panel { display: none; animation: fadeIn 0.18s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 45;
+      background: rgba(13, 17, 23, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 6px 8px calc(8px + var(--safe-bottom));
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .nav-item {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 6px 4px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .nav-item .nav-icon { font-size: 18px; line-height: 1; }
+    .nav-item.active {
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    /* Cards & Layout */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .muted { color: var(--muted); font-size: 13px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    /* Phase Switcher */
+    .phase-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .phase-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 11px;
+      padding: 9px 6px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .phase-btn small { display: block; font-size: 10px; font-weight: 500; margin-top: 2px; opacity: 0.85; }
+    .phase-btn.active[data-phase="1"] { background: rgba(56, 189, 248, 0.15); border-color: var(--cyan); color: var(--cyan); }
+    .phase-btn.active[data-phase="2"] { background: rgba(167, 139, 250, 0.16); border-color: var(--violet); color: var(--violet); }
+    .phase-btn.active[data-phase="3"] { background: rgba(52, 211, 153, 0.15); border-color: var(--emerald); color: var(--emerald); }
+
+    .banner {
+      border-radius: 11px;
+      padding: 12px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-size: 13px;
+    }
+
+    .banner.p2 { background: rgba(167, 139, 250, 0.09); border-color: rgba(167, 139, 250, 0.35); }
+    .banner.p3 { background: rgba(52, 211, 153, 0.09); border-color: rgba(52, 211, 153, 0.35); }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .stat-num { font-size: 20px; font-weight: 800; line-height: 1.1; }
+    .stat-label { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    /* Checklist */
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      margin-bottom: 6px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .check-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--emerald);
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
+    .check-item.done span {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .progress-bar {
+      height: 6px;
+      background: var(--surface-2);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--emerald));
+      transition: width 0.25s ease;
+    }
+
+    /* Accordion */
+    details.acc {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 7px;
+      overflow: hidden;
+    }
+
+    details.acc summary {
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    details.acc summary::-webkit-details-marker { display: none; }
+    details.acc summary::after { content: "▾"; color: var(--muted); font-size: 12px; }
+    details.acc[open] summary::after { content: "▴"; color: var(--cyan); }
+    details.acc .acc-body {
+      padding: 0 12px 11px;
+      font-size: 13px;
+      color: #c9d1d9;
+      border-top: 1px solid rgba(48, 54, 61, 0.6);
+      padding-top: 8px;
+    }
+
+    /* Forms & Chips */
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      margin-bottom: 8px;
+      outline: none;
+    }
+
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--cyan); }
+    .textarea { resize: vertical; min-height: 64px; }
+
+    .chip-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .chip-bar::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex-shrink: 0;
+      padding: 5px 11px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active { background: rgba(56, 189, 248, 0.16); color: var(--cyan); border-color: var(--cyan); }
+
+    /* Debugger Layout */
+    .debugger-split {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 820px) {
+      .debugger-split.openbook-on {
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+      }
+    }
+
+    .openbook-panel {
+      display: none;
+      background: rgba(56, 189, 248, 0.05);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .openbook-on .openbook-panel { display: block; }
+
+    /* Bug Card */
+    .bug-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px;
+      margin-bottom: 8px;
+      transition: border-color 0.15s;
+    }
+
+    .bug-card.selected { border-color: var(--violet); background: rgba(167, 139, 250, 0.08); }
+
+    .bug-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .bug-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .badge-open { background: rgba(248, 113, 113, 0.18); color: var(--rose); border: 1px solid rgba(248, 113, 113, 0.45); }
+    .badge-patched { background: rgba(251, 191, 36, 0.18); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.45); }
+    .badge-cached { background: rgba(52, 211, 153, 0.18); color: var(--emerald); border: 1px solid rgba(52, 211, 153, 0.45); }
+
+    .tag-pill {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(139, 148, 158, 0.16);
+      color: #c9d1d9;
+    }
+
+    .log-line {
+      font-size: 13px;
+      margin: 4px 0;
+      word-break: keep-all;
+    }
+    .log-err { color: #fca5a5; font-weight: 700; }
+    .log-patch { color: #6ee7b7; font-weight: 700; }
+
+    /* Visual Cheat Sheet Flow Card */
+    .flow-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+
+    .flow-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .flow-diagram {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+
+    @media (min-width: 640px) {
+      .flow-diagram {
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+      }
+    }
+
+    .flow-node {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+
+    .flow-node.n-in { border-left: 3px solid var(--cyan); }
+    .flow-node.n-mod { border-left: 3px solid var(--violet); }
+    .flow-node.n-out { border-left: 3px solid var(--emerald); }
+
+    .flow-node-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .flow-node-text { font-size: 13px; font-weight: 600; }
+
+    .flow-arrow {
+      text-align: center;
+      color: var(--cyan);
+      font-weight: 800;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    @media (max-width: 639px) {
+      .flow-arrow { transform: rotate(90deg); }
+    }
+
+    .flow-tip {
+      margin-top: 9px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      font-size: 12px;
+      color: #fde68a;
+    }
+
+    /* Timer */
+    .timer-display {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 46px;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 1px;
+      margin: 14px 0;
+      color: var(--cyan);
+    }
+
+    .timer-controls {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .lap-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+
+    .lap-row.slowest {
+      border: 1px solid rgba(248, 113, 113, 0.6);
+      background: rgba(248, 113, 113, 0.1);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: calc(78px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #238636;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 80;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-logo">&gt;_</div>
+      <span>StudyOS</span>
+    </div>
+    <div class="header-actions">
+      <button id="installBtn" class="btn btn-sm btn-emerald install-btn">📲 앱 설치</button>
+      <button id="exportModalBtn" class="btn btn-sm btn-violet">📝 옵시디언</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <div class="card">
+        <div class="card-title">
+          <span>⚙️ 학습 OS 단계 모드</span>
+          <span id="stageBadge" class="tag-pill mono">STAGE 1</span>
+        </div>
+        <div class="phase-grid">
+          <button class="phase-btn active" data-phase="1">1단계 초반<small>적응·디버깅</small></button>
+          <button class="phase-btn" data-phase="2">2단계 중반<small>압축·빌딩</small></button>
+          <button class="phase-btn" data-phase="3">3단계 후반<small>마스터·최적화</small></button>
+        </div>
+        <div id="phaseBanner" class="banner"></div>
+        <div class="stats-row">
+          <div class="stat-box">
+            <div id="statOpen" class="stat-num" style="color:var(--rose)">0</div>
+            <div class="stat-label">Open Bug</div>
+          </div>
+          <div class="stat-box">
+            <div id="statCached" class="stat-num" style="color:var(--emerald)">0</div>
+            <div class="stat-label">Cached(체화)</div>
+          </div>
+          <div class="stat-box">
+            <div id="statModules" class="stat-num" style="color:var(--violet)">0</div>
+            <div class="stat-label">원리 모듈</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>✅ 오늘의 실행 체크리스트</span>
+          <button id="resetChecksBtn" class="btn btn-xs">초기화</button>
+        </div>
+        <div class="progress-bar"><div id="checkProgress" class="progress-fill" style="width:0%"></div></div>
+        <div id="checklistContainer"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>📜 핵심 행동강령 5가지</span></div>
+        <details class="acc">
+          <summary>1. 입력(개념 읽기) 금지, 출력(문제 투입) 선행</summary>
+          <div class="acc-body">교재 1페이지부터 정독하지 않습니다. 기출·실전 문제에 먼저 부딪혀 에러를 띄운 뒤, 그 에러 해결에 필요한 개념만 핀셋으로 찾아 읽습니다.</div>
+        </details>
+        <details class="acc">
+          <summary>2. 뇌의 RAM 비우기 (당당한 오픈북 원칙)</summary>
+          <div class="acc-body">억지로 외우지 말고 1장짜리 시각화 치트시트를 옆에 띄워두고 대조하세요. 반복 참조하다 보면 뇌가 알아서 장기 기억으로 캐싱합니다.</div>
+        </details>
+        <details class="acc">
+          <summary>3. '생암기 고통' 회피, '디버깅 부하'만 취한다</summary>
+          <div class="acc-body">맥락 없는 목록 암기와 지엽적 예외 20%는 버리고, "왜 여기서 에러가 났지?"를 추적하는 정상적 연산 부하에만 에너지를 씁니다.</div>
+        </details>
+        <details class="acc">
+          <summary>4. 지식을 '내 시스템'으로 커스터마이징</summary>
+          <div class="acc-body">남의 교재를 소비하는 대신, 에러 로그와 예외 규칙을 화살표·흐름도 형태의 나만의 규칙집으로 재가공해 소유합니다.</div>
+        </details>
+        <details class="acc">
+          <summary>5. 초반 고통에 '강제 스캔 기한' 걸기</summary>
+          <div class="acc-body">초반 단원이 고통스러운 건 뒷단원 퍼즐이 안 보이기 때문입니다. 1단원을 붙잡지 말고 얕고 빠르게 끝단원까지 먼저 스캔해 연결 시점을 앞당기세요.</div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🧠 뇌과학·학술 근거</span></div>
+        <details class="acc">
+          <summary>몰입 이론 (Flow Theory — 칙센트미하이)</summary>
+          <div class="acc-body">난이도와 기술 수준이 균형을 이룰 때 '일시적 전두엽 기능 저하'가 일어나며 잡념이 사라지고 기저핵 도파민이 분비됩니다.</div>
+        </details>
+        <details class="acc">
+          <summary>내재적 동기와 도파민 'Wanting' (2017)</summary>
+          <div class="acc-body"><i>Frontiers in Human Neuroscience</i> — 내재적 동기는 포유류의 SEEKING 시스템에서 비롯되며, 도파민은 보상을 예측하는 신호(Cues)에 반응해 탐색을 지속시킵니다.</div>
+        </details>
+        <details class="acc">
+          <summary>노력-보상 불균형 (Effort-Reward Imbalance)</summary>
+          <div class="acc-body">투입 노력 대비 성취가 적으면 번아웃이 오므로, 인지 특성에 맞는 전략(시스템 빌딩·디버깅)으로 전환해야 효율이 폭발합니다.</div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>💾 데이터 백업 / 기기 이동</span></div>
+        <p class="muted" style="margin:0 0 10px;">폰 ↔ 태블릿/PC 간 데이터를 JSON 파일로 옮길 수 있습니다.</p>
+        <div style="display:flex; gap:8px;">
+          <button id="backupJsonBtn" class="btn btn-sm" style="flex:1">⬇️ JSON 백업</button>
+          <label class="btn btn-sm" style="flex:1; cursor:pointer;">
+            ⬆️ JSON 불러오기
+            <input id="restoreJsonInput" type="file" accept=".json" style="display:none" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ERROR DEBUGGER -->
+    <section id="tab-debugger" class="tab-panel">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <strong style="font-size:15px;">🐞 1줄 에러 로그 기록</strong>
+          <button id="toggleOpenbookBtn" class="btn btn-sm btn-primary">📖 오픈북 OFF</button>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <select id="bugSubject" class="select" style="margin-bottom:0; flex:1;"></select>
+          <button id="addSubjectBtn" class="btn btn-sm" title="과목 추가">+ 과목</button>
+        </div>
+        <input id="bugErrorInput" class="input" placeholder="[에러] 틀리거나 막힌 원인 1줄 (예: 전치사 뒤에 동사 원형 배치)" />
+        <input id="bugPatchInput" class="input" placeholder="[패치] 해결 규칙 1줄 (예: 전치사 뒤는 명사 슬롯 → -ing 그릇 변환)" />
+        <button id="addBugBtn" class="btn btn-primary btn-block">+ 에러 로그 등록</button>
+      </div>
+
+      <div id="debuggerSplit" class="debugger-split">
+        <!-- Openbook Quick Reference Drawer -->
+        <div class="openbook-panel">
+          <div class="row-between" style="margin-bottom:8px;">
+            <strong style="color:var(--cyan); font-size:13px;">📖 오픈북 치트시트 (당당히 보고 푸세요)</strong>
+            <span class="muted" style="font-size:11px;">현재 필터 기준</span>
+          </div>
+          <div id="openbookList"></div>
+        </div>
+
+        <!-- Error Logs List -->
+        <div>
+          <div class="row-between" style="margin-bottom:8px;">
+            <div id="bugFilterBar" class="chip-bar" style="margin-bottom:0; flex:1;"></div>
+          </div>
+          <div id="compressBar" class="card" style="display:none; background:rgba(167,139,250,0.12); border-color:var(--violet); padding:10px 12px;">
+            <div class="row-between">
+              <span style="font-size:13px; font-weight:700; color:var(--violet);"><span id="selectedCount">0</span>개 에러 선택됨</span>
+              <div style="display:flex; gap:6px;">
+                <button id="clearSelectBtn" class="btn btn-xs">취소</button>
+                <button id="openCompressBtn" class="btn btn-xs btn-violet">🗜️ 원리 모듈로 압축</button>
+              </div>
+            </div>
+          </div>
+          <div id="bugList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: VISUAL CHEAT SHEET -->
+    <section id="tab-cheatsheet" class="tab-panel">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px;">
+          <strong style="font-size:15px;">🗺️ 1장짜리 시각화 치트시트</strong>
+          <button id="openNewSheetBtn" class="btn btn-sm btn-primary">+ 모듈 추가</button>
+        </div>
+        <p class="muted" style="margin:0 0 10px;">텍스트 암기장 대신 <b>[입력/조건] ➔ [변환 모듈] ➔ [출력/적용]</b> 흐름도로 압축합니다.</p>
+        <div id="sheetFilterBar" class="chip-bar" style="margin-bottom:0;"></div>
+      </div>
+      <div id="sheetList"></div>
+    </section>
+
+    <!-- TAB 4: BOOST & SPEEDRUN TIMER -->
+    <section id="tab-timer" class="tab-panel">
+      <div class="card">
+        <div class="phase-grid" style="grid-template-columns:1fr 1fr; margin-bottom:6px;">
+          <button id="modeBoostBtn" class="phase-btn active" data-phase="1">🚀 10분 시동 부스트<small>진입 장벽 파괴</small></button>
+          <button id="modeSpeedBtn" class="phase-btn" data-phase="3">⚡ 마스터 스피드런<small>병목 구간 추적</small></button>
+        </div>
+
+        <!-- Boost Countdown -->
+        <div id="boostView">
+          <p class="muted" style="text-align:center; margin:8px 0 0;">"딱 10분만 에러 2개 잡고 끝낸다" — 뇌의 거부반응을 우회하는 시동 타이머</p>
+          <div id="boostDisplay" class="timer-display">10:00</div>
+          <div style="display:flex; justify-content:center; gap:6px; margin-bottom:12px;">
+            <button class="btn btn-xs preset-btn" data-min="5">5분</button>
+            <button class="btn btn-xs preset-btn btn-primary" data-min="10">10분</button>
+            <button class="btn btn-xs preset-btn" data-min="15">15분</button>
+            <button class="btn btn-xs preset-btn" data-min="25">25분</button>
+          </div>
+          <div class="timer-controls">
+            <button id="boostStartBtn" class="btn btn-primary" style="min-width:110px;">▶ 시작</button>
+            <button id="boostResetBtn" class="btn">↺ 리셋</button>
+          </div>
+        </div>
+
+        <!-- Speedrun Stopwatch -->
+        <div id="speedView" style="display:none;">
+          <p class="muted" style="text-align:center; margin:8px 0 0;">문제마다 Lap을 찍어 가장 느린 병목 구간을 찾아내세요.</p>
+          <div id="speedDisplay" class="timer-display" style="color:var(--emerald);">00:00.0</div>
+          <div class="timer-controls" style="margin-bottom:14px;">
+            <button id="speedStartBtn" class="btn btn-emerald" style="min-width:100px;">▶ 시작</button>
+            <button id="speedLapBtn" class="btn btn-amber" disabled>🚩 Lap (문제 완료)</button>
+            <button id="speedResetBtn" class="btn">↺ 리셋</button>
+          </div>
+          <div id="lapList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="dashboard"><span class="nav-icon">🎛️</span><span>OS 대시보드</span></button>
+    <button class="nav-item" data-tab="debugger"><span class="nav-icon">🐞</span><span>디버거</span></button>
+    <button class="nav-item" data-tab="cheatsheet"><span class="nav-icon">🗺️</span><span>치트시트</span></button>
+    <button class="nav-item" data-tab="timer"><span class="nav-icon">⏱️</span><span>타이머</span></button>
+  </nav>
+
+  <!-- Modal: New / Compress Cheat Sheet Module -->
+  <div id="sheetModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-title">
+        <span id="sheetModalTitle">🗺️ 새 원리 모듈 만들기</span>
+        <button class="btn btn-xs" onclick="closeModal('sheetModal')">닫기</button>
+      </div>
+      <div id="compressPreview" class="muted" style="margin-bottom:10px; display:none;"></div>
+      <select id="sheetSubject" class="select"></select>
+      <input id="sheetTitle" class="input" placeholder="모듈 이름 (예: 동명사 변환 모듈)" />
+      <input id="sheetInput" class="input" placeholder="[입력 / 조건] 언제 발동? (예: 전치사 뒤 / 진행·과거 이미지 동사 뒤)" />
+      <input id="sheetModule" class="input" placeholder="[변환 모듈 / 핵심 원리] 어떻게 변환? (예: 동사 + -ing 명사 그릇)" />
+      <input id="sheetOutput" class="input" placeholder="[출력 / 적용 슬롯] 어디에 배치? (예: 주어·목적어·전치사 목적어 슬롯)" />
+      <input id="sheetTip" class="input" placeholder="[압축 팁 / 예외 1줄] (선택)" />
+      <label id="cacheSourceWrap" class="check-item" style="display:none;">
+        <input id="cacheSourceCheck" type="checkbox" checked />
+        <span>압축에 사용한 원본 에러 로그를 모두 Cached(체화 완료)로 변경</span>
+      </label>
+      <button id="saveSheetBtn" class="btn btn-primary btn-block">저장하기</button>
+    </div>
+  </div>
+
+  <!-- Modal: Obsidian Markdown Export -->
+  <div id="exportModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-title">
+        <span>📝 옵시디언 마크다운 내보내기</span>
+        <button class="btn btn-xs" onclick="closeModal('exportModal')">닫기</button>
+      </div>
+      <textarea id="exportTextarea" class="textarea mono" style="min-height:260px; font-size:12px;"></textarea>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button id="copyMdBtn" class="btn btn-primary">📋 복사하기</button>
+        <button id="downloadMdBtn" class="btn btn-emerald">⬇️ .md 저장</button>
+      </div>
+      <button id="shareMdBtn" class="btn btn-violet btn-block" style="margin-top:8px; display:none;">📤 안드로이드 앱(옵시디언 등)으로 공유</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">저장되었습니다</div>
+
+  <script>
+    const STORAGE_KEY = 'studyos_pwa_state_v1';
+
+    const PHASE_INFO = {
+      1: {
+        badge: 'STAGE 1 · 초반 적응기',
+        cls: '',
+        html: '<b>목표:</b> 공부 거부반응 차단 & 디버깅 루프 이식<br><b>오늘의 성공 기준:</b> 억지로 외우지 않고 <u>오픈북으로 에러 로그 5~10개</u> 뽑아내기'
+      },
+      2: {
+        badge: 'STAGE 2 · 중반 발전기',
+        cls: 'p2',
+        html: '<b>목표:</b> 커스터마이징 욕구 + 전체 퍼즐 결합<br><b>오늘의 성공 기준:</b> 쌓인 에러 2개 이상을 묶어 <u>시각화 원리 모듈로 압축</u>하고 오픈북 점진적 OFF'
+      },
+      3: {
+        badge: 'STAGE 3 · 후반 마스터',
+        cls: 'p3',
+        html: '<b>목표:</b> 정형화 시험의 출제 코드 역설계 & 스피드런<br><b>오늘의 성공 기준:</b> 타이머 Lap으로 <u>가장 느린 병목 구간</u>을 찾아 고속 판별 알고리즘 튜닝'
+      }
+    };
+
+    const DEFAULT_STATE = {
+      phase: 1,
+      subjects: ['영문법', '편입수학', '토익', '전공/기타'],
+      selectedBugFilter: '전체',
+      selectedSheetFilter: '전체',
+      openbookOn: true,
+      checklist: [
+        { id: 'c1', text: '개념서 정독 대신 기출/실전 문제 바로 펼치기', done: false },
+        { id: 'c2', text: '1장짜리 치트시트 켜고 오픈북으로 5~10문제 투입', done: false },
+        { id: 'c3', text: '막히거나 틀린 지점 에러 로그 1줄씩 기록하기', done: false },
+        { id: 'c4', text: '중복 에러 2~3개 모이면 원리 모듈로 압축 패치', done: false }
+      ],
+      bugs: [
+        {
+          id: 'b1',
+          subject: '영문법',
+          error: '전치사(by, in, without 등) 뒤에 동사 원형을 그대로 배치함',
+          patch: '전치사 뒤는 명사 전용 슬롯이므로 동사에 -ing 그릇을 씌워 명사화',
+          status: 'open',
+          createdAt: new Date().toISOString().slice(0, 10)
+        },
+        {
+          id: 'b2',
+          subject: '영문법',
+          error: 'enjoy, finish, avoid 뒤에 습관적으로 to부정사를 넣음',
+          patch: '-ing는 이미 진행 중·현실감 이미지! 즐기고/끝내고/피하는 대상은 -ing 고정',
+          status: 'patched',
+          createdAt: new Date().toISOString().slice(0, 10)
+        }
+      ],
+      sheets: [
+        {
+          id: 's1',
+          subject: '영문법',
+          title: '동명사(V-ing) 변환 모듈',
+          input: '동작을 주어·목적어·전치사 뒤 명사 슬롯에 넣어야 할 때',
+          module: '동사 + -ing (이미 진행 중·현실감 있는 동작 그릇으로 변환)',
+          output: '전치사 뒤 100% 고정 / enjoy·finish·avoid·mind·give up 뒤 고정',
+          tip: '목록을 표로 외우지 말 것! "이미 하고 있거나 눈앞에 있는 동작"이면 자동으로 -ing 계산'
+        },
+        {
+          id: 's2',
+          subject: '토익',
+          title: 'Part 5 품사 빈칸 고속 판별',
+          input: '보기가 같은 어근의 품사 변형(명/형/부/동)으로 나열됨',
+          module: '문장 전체 해석 금지 → 빈칸 앞뒤 2단어 슬롯 구조만 스캔',
+          output: '관사/소유격 + [형] + [명] / be·동사 수식은 [부사] 슬롯 직결',
+          tip: '해석하려는 순간 시간 병목 발생 — 구조 에러 체크부터 먼저!'
+        }
+      ]
+    };
+
+    let state = loadState();
+    let selectedBugIds = new Set();
+    let compressingBugIds = [];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return { ...structuredClone(DEFAULT_STATE), ...parsed };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2100);
+    }
+
+    function esc(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // Navigation
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      });
+    });
+
+    // Phase Switcher
+    document.querySelectorAll('#tab-dashboard .phase-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.phase = Number(btn.dataset.phase);
+        saveState();
+        showToast(`OS 모드: ${PHASE_INFO[state.phase].badge}`);
+      });
+    });
+
+    // Render Dashboard
+    function renderDashboard() {
+      document.querySelectorAll('#tab-dashboard .phase-btn').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.phase) === state.phase);
+      });
+      const info = PHASE_INFO[state.phase];
+      document.getElementById('stageBadge').textContent = info.badge;
+      const banner = document.getElementById('phaseBanner');
+      banner.className = 'banner ' + info.cls;
+      banner.innerHTML = info.html;
+
+      document.getElementById('statOpen').textContent = state.bugs.filter((b) => b.status === 'open').length;
+      document.getElementById('statCached').textContent = state.bugs.filter((b) => b.status === 'cached').length;
+      document.getElementById('statModules').textContent = state.sheets.length;
+
+      const doneCount = state.checklist.filter((c) => c.done).length;
+      const pct = state.checklist.length ? Math.round((doneCount / state.checklist.length) * 100) : 0;
+      document.getElementById('checkProgress').style.width = pct + '%';
+
+      const cWrap = document.getElementById('checklistContainer');
+      cWrap.innerHTML = state.checklist.map((item) => `
+        <label class="check-item ${item.done ? 'done' : ''}">
+          <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleCheck('${item.id}')" />
+          <span>${esc(item.text)}</span>
+        </label>
+      `).join('');
+    }
+
+    window.toggleCheck = (id) => {
+      const item = state.checklist.find((c) => c.id === id);
+      if (item) { item.done = !item.done; saveState(); }
+    };
+
+    document.getElementById('resetChecksBtn').addEventListener('click', () => {
+      state.checklist.forEach((c) => c.done = false);
+      saveState();
+      showToast('오늘의 체크리스트를 초기화했습니다');
+    });
+
+    // Subjects Selectors
+    function renderSubjectOptions() {
+      const opts = state.subjects.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      const bugSel = document.getElementById('bugSubject');
+      const sheetSel = document.getElementById('sheetSubject');
+      const prevBug = bugSel.value;
+      const prevSheet = sheetSel.value;
+      bugSel.innerHTML = opts;
+      sheetSel.innerHTML = opts;
+      if (state.subjects.includes(prevBug)) bugSel.value = prevBug;
+      if (state.subjects.includes(prevSheet)) sheetSel.value = prevSheet;
+    }
+
+    document.getElementById('addSubjectBtn').addEventListener('click', () => {
+      const name = prompt('추가할 과목/카테고리 이름을 입력하세요 (예: 선형대수, 러시아어)');
+      if (name && name.trim()) {
+        const clean = name.trim();
+        if (!state.subjects.includes(clean)) {
+          state.subjects.push(clean);
+          saveState();
+          document.getElementById('bugSubject').value = clean;
+          showToast(`'${clean}' 과목이 추가되었습니다`);
+        }
+      }
+    });
+
+    // Debugger
+    document.getElementById('toggleOpenbookBtn').addEventListener('click', () => {
+      state.openbookOn = !state.openbookOn;
+      saveState();
+    });
+
+    document.getElementById('addBugBtn').addEventListener('click', () => {
+      const subject = document.getElementById('bugSubject').value;
+      const error = document.getElementById('bugErrorInput').value.trim();
+      const patch = document.getElementById('bugPatchInput').value.trim();
+      if (!error) return showToast('[에러] 내용을 1줄 입력해 주세요');
+      state.bugs.unshift({
+        id: 'b_' + Date.now(),
+        subject,
+        error,
+        patch: patch || '치트시트 대조 후 패치 예정',
+        status: 'open',
+        createdAt: new Date().toISOString().slice(0, 10)
+      });
+      document.getElementById('bugErrorInput').value = '';
+      document.getElementById('bugPatchInput').value = '';
+      saveState();
+      showToast('에러 로그 1줄이 기록되었습니다');
+    });
+
+    window.cycleBugStatus = (id) => {
+      const order = ['open', 'patched', 'cached'];
+      const bug = state.bugs.find((b) => b.id === id);
+      if (!bug) return;
+      bug.status = order[(order.indexOf(bug.status) + 1) % order.length];
+      saveState();
+    };
+
+    window.deleteBug = (id) => {
+      state.bugs = state.bugs.filter((b) => b.id !== id);
+      selectedBugIds.delete(id);
+      saveState();
+    };
+
+    window.toggleBugSelect = (id) => {
+      if (selectedBugIds.has(id)) selectedBugIds.delete(id);
+      else selectedBugIds.add(id);
+      renderDebugger();
+    };
+
+    document.getElementById('clearSelectBtn').addEventListener('click', () => {
+      selectedBugIds.clear();
+      renderDebugger();
+    });
+
+    document.getElementById('openCompressBtn').addEventListener('click', () => {
+      compressingBugIds = Array.from(selectedBugIds);
+      const picked = state.bugs.filter((b) => compressingBugIds.includes(b.id));
+      document.getElementById('sheetModalTitle').textContent = `🗜️ 에러 ${picked.length}개 → 원리 모듈 압축`;
+      const prev = document.getElementById('compressPreview');
+      prev.style.display = 'block';
+      prev.innerHTML = '<b>압축 대상 에러:</b><br>' + picked.map((p) => `• ${esc(p.error)}`).join('<br>');
+      document.getElementById('sheetSubject').value = picked[0]?.subject || state.subjects[0];
+      document.getElementById('sheetTitle').value = '';
+      document.getElementById('sheetInput').value = picked.map((p) => p.error).join(' / ');
+      document.getElementById('sheetModule').value = '';
+      document.getElementById('sheetOutput').value = picked.map((p) => p.patch).join(' / ');
+      document.getElementById('sheetTip').value = '';
+      document.getElementById('cacheSourceWrap').style.display = 'flex';
+      openModal('sheetModal');
+    });
+
+    function renderDebugger() {
+      const split = document.getElementById('debuggerSplit');
+      split.classList.toggle('openbook-on', state.openbookOn);
+      const obBtn = document.getElementById('toggleOpenbookBtn');
+      obBtn.textContent = state.openbookOn ? '📖 오픈북 ON' : '📖 오픈북 OFF';
+      obBtn.className = state.openbookOn ? 'btn btn-sm btn-primary' : 'btn btn-sm';
+
+      const filters = ['전체', ...state.subjects];
+      document.getElementById('bugFilterBar').innerHTML = filters.map((f) => `
+        <button class="chip ${state.selectedBugFilter === f ? 'active' : ''}" onclick="setBugFilter('${esc(f)}')">${esc(f)}</button>
+      `).join('');
+
+      // Compress bar
+      const cBar = document.getElementById('compressBar');
+      cBar.style.display = selectedBugIds.size >= 2 ? 'block' : 'none';
+      document.getElementById('selectedCount').textContent = selectedBugIds.size;
+
+      // Openbook reference sheets
+      const obSheets = state.selectedBugFilter === '전체'
+        ? state.sheets
+        : state.sheets.filter((s) => s.subject === state.selectedBugFilter);
+      document.getElementById('openbookList').innerHTML = obSheets.length
+        ? obSheets.map((s) => `
+          <div style="background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:9px; margin-bottom:7px; font-size:12px;">
+            <div style="font-weight:700; color:var(--cyan); margin-bottom:4px;">[${esc(s.subject)}] ${esc(s.title)}</div>
+            <div><span class="muted">조건:</span> ${esc(s.input)}</div>
+            <div><span class="muted">원리:</span> <b style="color:var(--violet)">${esc(s.module)}</b></div>
+            <div><span class="muted">적용:</span> <span style="color:var(--emerald)">${esc(s.output)}</span></div>
+          </div>
+        `).join('')
+        : '<div class="muted">해당 과목 치트시트가 아직 없습니다. 치트시트 탭에서 추가해 보세요.</div>';
+
+      // Bug list
+      const filtered = state.selectedBugFilter === '전체'
+        ? state.bugs
+        : state.bugs.filter((b) => b.subject === state.selectedBugFilter);
+
+      const statusLabel = { open: '🔴 Open Bug', patched: '🟡 Patched', cached: '🟢 Cached' };
+      const statusCls = { open: 'badge-open', patched: 'badge-patched', cached: 'badge-cached' };
+
+      document.getElementById('bugList').innerHTML = filtered.length
+        ? filtered.map((b) => `
+          <div class="bug-card ${selectedBugIds.has(b.id) ? 'selected' : ''}">
+            <div class="bug-top">
+              <div class="bug-left">
+                <input type="checkbox" ${selectedBugIds.has(b.id) ? 'checked' : ''} onchange="toggleBugSelect('${b.id}')" style="width:16px;height:16px;accent-color:var(--violet);" />
+                <span class="badge ${statusCls[b.status]}" onclick="cycleBugStatus('${b.id}')">${statusLabel[b.status]}</span>
+                <span class="tag-pill">${esc(b.subject)}</span>
+              </div>
+              <button class="btn btn-xs btn-rose" onclick="deleteBug('${b.id}')">삭제</button>
+            </div>
+            <div class="log-line"><span class="log-err">[에러]</span> ${esc(b.error)}</div>
+            <div class="log-line"><span class="log-patch">[패치]</span> ${esc(b.patch)}</div>
+          </div>
+        `).join('')
+        : '<div class="card muted" style="text-align:center;">기록된 에러 로그가 없습니다. 문제를 먼저 풀고 막힌 지점을 1줄로 남겨보세요!</div>';
+    }
+
+    window.setBugFilter = (f) => { state.selectedBugFilter = f; saveState(); };
+
+    // Cheat Sheet
+    document.getElementById('openNewSheetBtn').addEventListener('click', () => {
+      compressingBugIds = [];
+      document.getElementById('sheetModalTitle').textContent = '🗺️ 새 원리 모듈 만들기';
+      document.getElementById('compressPreview').style.display = 'none';
+      document.getElementById('cacheSourceWrap').style.display = 'none';
+      ['sheetTitle', 'sheetInput', 'sheetModule', 'sheetOutput', 'sheetTip'].forEach((id) => {
+        document.getElementById(id).value = '';
+      });
+      openModal('sheetModal');
+    });
+
+    document.getElementById('saveSheetBtn').addEventListener('click', () => {
+      const subject = document.getElementById('sheetSubject').value;
+      const title = document.getElementById('sheetTitle').value.trim();
+      const input = document.getElementById('sheetInput').value.trim();
+      const module = document.getElementById('sheetModule').value.trim();
+      const output = document.getElementById('sheetOutput').value.trim();
+      const tip = document.getElementById('sheetTip').value.trim();
+      if (!title || !module) return showToast('모듈 이름과 핵심 원리를 입력해 주세요');
+
+      state.sheets.unshift({
+        id: 's_' + Date.now(),
+        subject, title,
+        input: input || '조건 발동 시',
+        module,
+        output: output || '문제 슬롯에 바로 적용',
+        tip
+      });
+
+      if (compressingBugIds.length && document.getElementById('cacheSourceCheck').checked) {
+        state.bugs.forEach((b) => {
+          if (compressingBugIds.includes(b.id)) b.status = 'cached';
+        });
+        selectedBugIds.clear();
+        compressingBugIds = [];
+      }
+
+      closeModal('sheetModal');
+      saveState();
+      showToast('시각화 원리 모듈이 저장되었습니다');
+    });
+
+    window.deleteSheet = (id) => {
+      state.sheets = state.sheets.filter((s) => s.id !== id);
+      saveState();
+    };
+
+    window.setSheetFilter = (f) => { state.selectedSheetFilter = f; saveState(); };
+
+    function renderCheatSheet() {
+      const filters = ['전체', ...state.subjects];
+      document.getElementById('sheetFilterBar').innerHTML = filters.map((f) => `
+        <button class="chip ${state.selectedSheetFilter === f ? 'active' : ''}" onclick="setSheetFilter('${esc(f)}')">${esc(f)}</button>
+      `).join('');
+
+      const list = state.selectedSheetFilter === '전체'
+        ? state.sheets
+        : state.sheets.filter((s) => s.subject === state.selectedSheetFilter);
+
+      document.getElementById('sheetList').innerHTML = list.length
+        ? list.map((s) => `
+          <div class="flow-card">
+            <div class="flow-header">
+              <div>
+                <span class="tag-pill" style="margin-right:6px;">${esc(s.subject)}</span>
+                <strong style="font-size:15px;">${esc(s.title)}</strong>
+              </div>
+              <button class="btn btn-xs btn-rose" onclick="deleteSheet('${s.id}')">삭제</button>
+            </div>
+            <div class="flow-diagram">
+              <div class="flow-node n-in">
+                <div class="flow-node-label">1. 입력 / 조건</div>
+                <div class="flow-node-text">${esc(s.input)}</div>
+              </div>
+              <div class="flow-arrow">➔</div>
+              <div class="flow-node n-mod">
+                <div class="flow-node-label">2. 변환 모듈 / 원리</div>
+                <div class="flow-node-text">${esc(s.module)}</div>
+              </div>
+              <div class="flow-arrow">➔</div>
+              <div class="flow-node n-out">
+                <div class="flow-node-label">3. 출력 / 적용 슬롯</div>
+                <div class="flow-node-text">${esc(s.output)}</div>
+              </div>
+            </div>
+            ${s.tip ? `<div class="flow-tip">💡 ${esc(s.tip)}</div>` : ''}
+          </div>
+        `).join('')
+        : '<div class="card muted" style="text-align:center;">모듈이 없습니다. [+ 모듈 추가] 또는 디버거에서 에러 2개 이상을 압축해 만들어 보세요!</div>';
+    }
+
+    // Timer Logic (Boost + Speedrun)
+    let boostTotalSec = 600;
+    let boostRemainSec = 600;
+    let boostInterval = null;
+
+    function beepAndVibrate() {
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.45);
+      } catch {}
+    }
+
+    function updateBoostUI() {
+      const m = String(Math.floor(boostRemainSec / 60)).padStart(2, '0');
+      const s = String(boostRemainSec % 60).padStart(2, '0');
+      document.getElementById('boostDisplay').textContent = `${m}:${s}`;
+    }
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        clearInterval(boostInterval);
+        boostInterval = null;
+        document.getElementById('boostStartBtn').textContent = '▶ 시작';
+        boostTotalSec = Number(btn.dataset.min) * 60;
+        boostRemainSec = boostTotalSec;
+        document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        updateBoostUI();
+      });
+    });
+
+    document.getElementById('boostStartBtn').addEventListener('click', () => {
+      const btn = document.getElementById('boostStartBtn');
+      if (boostInterval) {
+        clearInterval(boostInterval);
+        boostInterval = null;
+        btn.textContent = '▶ 재개';
+        return;
+      }
+      if (boostRemainSec <= 0) boostRemainSec = boostTotalSec;
+      btn.textContent = '⏸ 일시정지';
+      boostInterval = setInterval(() => {
+        boostRemainSec--;
+        updateBoostUI();
+        if (boostRemainSec <= 0) {
+          clearInterval(boostInterval);
+          boostInterval = null;
+          btn.textContent = '▶ 다시 시작';
+          beepAndVibrate();
+          showToast('🚀 시동 부스트 완료! 관성이 붙었다면 계속 밀고 나가세요!');
+        }
+      }, 1000);
+    });
+
+    document.getElementById('boostResetBtn').addEventListener('click', () => {
+      clearInterval(boostInterval);
+      boostInterval = null;
+      boostRemainSec = boostTotalSec;
+      document.getElementById('boostStartBtn').textContent = '▶ 시작';
+      updateBoostUI();
+    });
+
+    // Speedrun Stopwatch
+    let speedRunning = false;
+    let speedStartTs = 0;
+    let speedElapsedMs = 0;
+    let speedLastLapMs = 0;
+    let speedInterval = null;
+    let laps = [];
+
+    function fmtMs(ms) {
+      const totalDeci = Math.floor(ms / 100);
+      const deci = totalDeci % 10;
+      const totalSec = Math.floor(totalDeci / 10);
+      const sec = String(totalSec % 60).padStart(2, '0');
+      const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      return `${min}:${sec}.${deci}`;
+    }
+
+    document.getElementById('modeBoostBtn').addEventListener('click', () => {
+      document.getElementById('modeBoostBtn').classList.add('active');
+      document.getElementById('modeSpeedBtn').classList.remove('active');
+      document.getElementById('boostView').style.display = 'block';
+      document.getElementById('speedView').style.display = 'none';
+    });
+
+    document.getElementById('modeSpeedBtn').addEventListener('click', () => {
+      document.getElementById('modeSpeedBtn').classList.add('active');
+      document.getElementById('modeBoostBtn').classList.remove('active');
+      document.getElementById('boostView').style.display = 'none';
+      document.getElementById('speedView').style.display = 'block';
+    });
+
+    document.getElementById('speedStartBtn').addEventListener('click', () => {
+      const btn = document.getElementById('speedStartBtn');
+      const lapBtn = document.getElementById('speedLapBtn');
+      if (speedRunning) {
+        clearInterval(speedInterval);
+        speedElapsedMs += Date.now() - speedStartTs;
+        speedRunning = false;
+        btn.textContent = '▶ 재개';
+        lapBtn.disabled = true;
+      } else {
+        speedStartTs = Date.now();
+        speedRunning = true;
+        btn.textContent = '⏸ 정지';
+        lapBtn.disabled = false;
+        speedInterval = setInterval(() => {
+          const cur = speedElapsedMs + (Date.now() - speedStartTs);
+          document.getElementById('speedDisplay').textContent = fmtMs(cur);
+        }, 100);
+      }
+    });
+
+    document.getElementById('speedLapBtn').addEventListener('click', () => {
+      const cur = speedElapsedMs + (Date.now() - speedStartTs);
+      const delta = cur - speedLastLapMs;
+      speedLastLapMs = cur;
+      laps.push({ num: laps.length + 1, delta, total: cur });
+      renderLaps();
+    });
+
+    document.getElementById('speedResetBtn').addEventListener('click', () => {
+      clearInterval(speedInterval);
+      speedRunning = false;
+      speedElapsedMs = 0;
+      speedLastLapMs = 0;
+      laps = [];
+      document.getElementById('speedDisplay').textContent = '00:00.0';
+      document.getElementById('speedStartBtn').textContent = '▶ 시작';
+      document.getElementById('speedLapBtn').disabled = true;
+      renderLaps();
+    });
+
+    function renderLaps() {
+      const wrap = document.getElementById('lapList');
+      if (!laps.length) { wrap.innerHTML = ''; return; }
+      const maxDelta = Math.max(...laps.map((l) => l.delta));
+      wrap.innerHTML = laps.slice().reverse().map((l) => {
+        const isSlow = l.delta === maxDelta && laps.length > 1;
+        return `
+          <div class="lap-row ${isSlow ? 'slowest' : ''}">
+            <div>
+              <strong>문제 #${l.num}</strong>
+              ${isSlow ? '<span class="badge badge-open" style="margin-left:6px;">병목 구간</span>' : ''}
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="mono">${fmtMs(l.delta)}</span>
+              ${isSlow ? `<button class="btn btn-xs btn-rose" onclick="sendBottleneck(${l.num}, '${fmtMs(l.delta)}')">디버거로 →</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.sendBottleneck = (num, timeStr) => {
+      document.querySelector('.nav-item[data-tab="debugger"]').click();
+      document.getElementById('bugErrorInput').value = `[스피드런 병목] 문제 #${num} 풀이 지연 (${timeStr}) — 막힌 이유: `;
+      document.getElementById('bugErrorInput').focus();
+      showToast('병목 구간을 에러 디버거로 보냈습니다');
+    };
+
+    // Obsidian Markdown Export
+    function buildObsidianMarkdown() {
+      const today = new Date().toISOString().slice(0, 10);
+      const stageNames = { 1: '1단계-초반적응', 2: '2단계-중반압축', 3: '3단계-후반마스터' };
+      const checks = state.checklist.map((c) => `- [${c.done ? 'x' : ' '}] ${c.text}`).join('\n');
+      const sheetsMd = state.sheets.map((s) =>
+`### [${s.subject}] ${s.title}
+- **입력/조건:** ${s.input}
+- **변환 모듈(원리):** ${s.module}
+- **출력/적용 슬롯:** ${s.output}${s.tip ? `\n> [!tip] 압축 팁\n> ${s.tip}` : ''}`
+      ).join('\n\n');
+
+      const bugsMd = state.bugs.map((b) =>
+`- \`[${b.status.toUpperCase()}]\` **(${b.subject})**
+  - \`[에러]\` ${b.error}
+  - \`[패치]\` ${b.patch}`
+      ).join('\n');
+
+      return `---
+title: StudyOS 데일리 디버깅 로그 (${today})
+date: ${today}
+os_stage: ${stageNames[state.phase]}
+tags:
+  - StudyOS
+  - 역설계공부법
+  - 에러로그
+---
+
+# StudyOS 디버깅 리포트 (${today})
+
+> [!abstract] 현재 OS 모드: ${PHASE_INFO[state.phase].badge}
+> - Open Bug: ${state.bugs.filter((b) => b.status === 'open').length}개 / Patched: ${state.bugs.filter((b) => b.status === 'patched').length}개 / Cached: ${state.bugs.filter((b) => b.status === 'cached').length}개
+
+## 1. 오늘의 실행 체크리스트
+${checks}
+
+---
+
+## 2. 1장짜리 시각화 치트시트 (압축된 원리 모듈)
+${sheetsMd || '_등록된 치트시트 모듈이 없습니다._'}
+
+---
+
+## 3. 에러 로그 & 패치 기록장
+${bugsMd || '_기록된 에러 로그가 없습니다._'}
+`;
+    }
+
+    document.getElementById('exportModalBtn').addEventListener('click', () => {
+      document.getElementById('exportTextarea').value = buildObsidianMarkdown();
+      document.getElementById('shareMdBtn').style.display = navigator.share ? 'inline-flex' : 'none';
+      openModal('exportModal');
+    });
+
+    document.getElementById('copyMdBtn').addEventListener('click', async () => {
+      const txt = document.getElementById('exportTextarea').value;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('옵시디언 마크다운을 복사했습니다');
+      } catch {
+        const ta = document.getElementById('exportTextarea');
+        ta.select();
+        document.execCommand('copy');
+        showToast('옵시디언 마크다운을 복사했습니다');
+      }
+    });
+
+    document.getElementById('downloadMdBtn').addEventListener('click', () => {
+      const txt = document.getElementById('exportTextarea').value;
+      const today = new Date().toISOString().slice(0, 10);
+      const blob = new Blob([txt], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `StudyOS_${today}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('StudyOS .md 파일을 저장했습니다');
+    });
+
+    document.getElementById('shareMdBtn').addEventListener('click', async () => {
+      const txt = document.getElementById('exportTextarea').value;
+      try {
+        await navigator.share({ title: 'StudyOS 디버깅 로그', text: txt });
+      } catch {}
+    });
+
+    // JSON Backup & Restore
+    document.getElementById('backupJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `StudyOS_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일을 다운로드했습니다');
+    });
+
+    document.getElementById('restoreJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          state = { ...structuredClone(DEFAULT_STATE), ...imported };
+          saveState();
+          showToast('백업 데이터를 복원했습니다');
+        } catch {
+          showToast('올바른 StudyOS JSON 파일이 아닙니다');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Modal helpers
+    window.openModal = (id) => document.getElementById(id).classList.add('open');
+    window.closeModal = (id) => document.getElementById(id).classList.remove('open');
+    document.querySelectorAll('.modal-backdrop').forEach((m) => {
+      m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('open'); });
+    });
+
+    // PWA Service Worker + Install Prompt
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBtn').classList.add('visible');
+    });
+
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const res = await deferredPrompt.userChoice;
+      if (res.outcome === 'accepted') {
+        document.getElementById('installBtn').classList.remove('visible');
+        showToast('StudyOS 앱이 홈 화면에 설치됩니다!');
+      }
+      deferredPrompt = null;
+    });
+
+    function renderAll() {
+      renderSubjectOptions();
+      renderDashboard();
+      renderDebugger();
+      renderCheatSheet();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
